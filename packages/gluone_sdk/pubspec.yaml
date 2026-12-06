@@ -1,0 +1,21 @@
+name: gluone_sdk
+description: Glu-One SDK — the CGM engine behind the Glu-One app. Native Bluetooth link, sensor session and vendor layer (Yuwell AT5) for Android and iOS.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+  flutter: ">=3.38.1"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.gluone.sdk
+        pluginClass: GluOneSdkPlugin
+      ios:
+        pluginClass: GluOneSdkPlugin

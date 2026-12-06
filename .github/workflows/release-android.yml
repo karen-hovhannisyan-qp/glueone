@@ -1,0 +1,92 @@
+# Builds the signed Android App Bundle and uploads it to Google Play (internal testing track by default).
+# Start it from the Actions tab ("Run workflow") or by pushing a tag like v1.0.0. Setup: docs/STORE_RELEASE.md.
+name: Release Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+  push:
+    tags: ['v*']
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    environment: release
+    defaults:
+      run:
+        working-directory: app
+    env:
+      ANDROID_PACKAGE: ${{ vars.ANDROID_PACKAGE || 'com.gluone.app' }}
+      GLUONE_SERVER_URL: ${{ vars.GLUONE_SERVER_URL }}
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+      FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+      FIREBASE_ANDROID_API_KEY: ${{ vars.FIREBASE_ANDROID_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ vars.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Platform project
+        run: |
+          [ -d android ] || flutter create --org com.gluone --project-name gluone --platforms android .
+          python3 tool/configure_platforms.py --android-id "$ANDROID_PACKAGE"
+
+      - name: Upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Secret ANDROID_KEYSTORE_BASE64 is not set (docs/STORE_RELEASE.md)"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
+            "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+
+      - name: Version
+        run: |
+          echo "BUILD_NUMBER=$(( ${{ vars.BUILD_NUMBER_OFFSET || 0 }} + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "BUILD_NAME_ARG=--build-name=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; fi
+
+      - name: Build app bundle
+        run: |
+          python3 tool/write_dart_defines.py
+          flutter build appbundle --release --build-number="$BUILD_NUMBER" $BUILD_NAME_ARG --dart-define-from-file=dart_defines.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glu-one-android-${{ env.BUILD_NUMBER }}
+          path: app/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: app
+
+      - name: Upload to Google Play
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ inputs.track || 'internal' }}
+          PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+        run: |
+          if [ -z "$PLAY_JSON" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON not set: the bundle is attached to this run; upload it in Play Console. The very first upload must be done by hand anyway."
+            exit 0
+          fi
+          echo "$PLAY_JSON" > fastlane/play-service-account.json
+          PLAY_JSON_KEY_FILE=fastlane/play-service-account.json bundle exec fastlane android upload

@@ -1,0 +1,62 @@
+group = "com.gluone.sdk"
+version = "1.0.0"
+
+buildscript {
+    ext.kotlin_version = "2.2.0"
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.12.1")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
+    }
+}
+
+// The Yuwell SDK (.aar) ships inside this plugin as a local Maven repo. A plain `files('x.aar')` dependency
+// fails in library modules ("Direct local .aar file dependencies are not supported when building an AAR").
+def yuwellSdkRepo = new File(projectDir, "libs-repo")
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = yuwellSdkRepo.toURI() }
+    }
+}
+
+apply plugin: "com.android.library"
+apply plugin: "kotlin-android"
+
+android {
+    namespace = "com.gluone.sdk"
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+        test.java.srcDirs += "src/test/kotlin"
+    }
+
+    defaultConfig {
+        // connectGatt(..., Handler) and startForegroundService need API 26.
+        minSdk = 26
+        consumerProguardFiles("consumer-rules.pro")
+    }
+}
+
+// kotlinOptions {} is an error from Kotlin 2.2; set the JVM target on the compile tasks instead.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation("com.yuwell.cgm:sdk-iraq:1.0.0@aar")
+    implementation("androidx.core:core:1.13.1")
+    testImplementation("junit:junit:4.13.2")
+}

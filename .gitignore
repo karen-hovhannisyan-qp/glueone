@@ -1,0 +1,45 @@
+# Dependencies and build output
+node_modules/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+app/ios/Pods/
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
+app/android/.gradle/
+app/android/local.properties
+app/vendor/bundle/
+app/.bundle/
+server/api/public/portal/
+app/dart_defines.json
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+server/secrets/
+**/secrets/
+*.pem
+*.key
+*.cer
+*.certSigningRequest
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+app/android/key.properties
+app/fastlane/*.json
+app/fastlane/report.xml
+app/fastlane/README.md
+app/fastlane/test_output/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.iml

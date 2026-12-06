@@ -1,0 +1,4 @@
+source "https://rubygems.org"
+
+# Store uploads (Google Play and App Store Connect) from the release workflows.
+gem "fastlane", "~> 2.228"

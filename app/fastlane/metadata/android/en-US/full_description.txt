@@ -1,0 +1,40 @@
+Glu-One shows your glucose from the Yuwell AT5 continuous glucose sensor every 3 minutes, warns you when it goes too low or too high, and keeps the people who look after you in the loop.
+
+Glu-One needs a Yuwell AT5 sensor, sold separately by Glu-One and its partner pharmacies. Without a sensor you can try every screen in demo mode.
+
+YOUR GLUCOSE, NOW AND OVER TIME
+• Current glucose with a trend arrow, updated every 3 minutes
+• Today’s graph with your target range, and the last 7, 14 and 30 days
+• Time in range, average glucose and glucose variability
+• mg/dL or mmol/L
+
+ALERTS THAT WAKE YOU
+• Urgent low alert that is always on and repeats every 5 minutes
+• Low and high alerts with your own thresholds
+• An alert when readings stop, so a lost connection doesn’t go unnoticed
+• Missed readings are filled in automatically when the sensor is back in range
+
+MEALS AND ACTIVITY
+• Log meals and walks and see how your glucose responded
+• Weekly insights, such as lows overnight
+
+SHARE WITH FAMILY AND YOUR DOCTOR
+• Family members follow your glucose in their own Glu-One app and get your low alerts
+• Your clinic sees a standard glucose report (time in range, AGP, daily traces) in the Glu-One clinic portal, and you can send your readings as a spreadsheet file
+• You choose who sees your data, and you can stop sharing at any time
+
+SAFE IF YOU CHANGE PHONES
+• Your sensor and readings are backed up to your Glu-One account
+• Sign in on a new phone and your running sensor reconnects
+
+IN YOUR LANGUAGE
+English, Arabic and Kurdish (Sorani), with full right-to-left layouts.
+
+GLU-ONE PLUS (OPTIONAL SUBSCRIPTION)
+Glucose, alerts, meals, reports, backup and sharing with your clinic are free. Glu-One Plus adds up to 10 family followers, your full history in the cloud and priority support. Payment is through Google Play and renews automatically until you cancel.
+
+IMPORTANT
+Glu-One does not replace medical advice. Ask your doctor or diabetes care team before changing your treatment. If a reading doesn’t match how you feel, check with a fingerstick meter before acting. Keep Bluetooth on and your phone within 6 metres of the sensor so alerts can reach you.
+
+Privacy policy: [YOUR SERVER]/privacy
+Support: [YOUR SERVER]/support

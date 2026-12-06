@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete your Glu-One account</title>
+<link rel="stylesheet" href="legal.css">
+<script src="delete-account.js" defer></script>
+</head>
+<body>
+<main>
+<p class="lang" id="langs"><a href="?lang=en" lang="en">English</a> · <a href="?lang=ar" lang="ar">العربية</a> · <a href="?lang=ckb" lang="ckb">کوردی</a></p>
+<h1 data-t="title">Delete your Glu-One account</h1>
+<p data-t="intro">You can delete your account in the app (Settings → Account → Delete account) or here. Deleting it permanently removes, from the Glu-One server:</p>
+<ul>
+  <li data-t="item_account">your account, name, email and settings</li>
+  <li data-t="item_readings">your glucose readings, meals and activities</li>
+  <li data-t="item_sensor">the backup of your sensor's pairing</li>
+  <li data-t="item_sharing">sharing with family members and clinics, and the people you follow</li>
+</ul>
+<p data-t="kept">Sensor box records stay in our stock list without your name. Readings saved on your phone stay there until you remove the app. Deletion happens straight away and can't be undone.</p>
+<p class="draft" data-t="subscription">If you subscribe to Glu-One Plus, cancel the subscription in your App Store or Google Play account first. Deleting your account doesn't stop it.</p>
+
+<form id="delete-form" class="form" novalidate>
+  <label><span data-t="email">Email</span><input id="email" type="email" autocomplete="username" dir="ltr" required></label>
+  <label><span data-t="password">Password</span><input id="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+  <label class="check"><input id="understand" type="checkbox" required> <span data-t="understand">I understand that my account and data will be deleted permanently.</span></label>
+  <p id="status" role="status" aria-live="polite"></p>
+  <button id="submit" type="submit" class="danger" data-t="submit">Delete my account</button>
+</form>
+
+<h2 data-t="cant_title">Can't sign in?</h2>
+<p data-t="cant_body">Reset your password in the app (Sign in → Forgot password?), or email [SUPPORT EMAIL] from the address of your account and ask us to delete it. We confirm by email and delete the account within 7 days.</p>
+</main>
+</body>
+</html>

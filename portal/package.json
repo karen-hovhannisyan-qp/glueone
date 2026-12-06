@@ -1,0 +1,22 @@
+{
+  "name": "gluone-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Glu-One admin portal for the Glu-One team and clinics. Built into server/api/public/portal.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check-strings": "node scripts/check-strings.mjs"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.2.1",
+    "vite": "8.3.6"
+  }
+}

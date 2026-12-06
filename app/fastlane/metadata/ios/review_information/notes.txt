@@ -1,0 +1,12 @@
+Glu-One is the companion app for the Yuwell AT5 continuous glucose sensor, which we distribute under the Glu-One name with Yuwell's authorisation ([attach the authorisation letter, or say it is available on request]).
+
+Reviewing without a sensor
+1. Glucose screens: finish the welcome screens, then Settings → Demo mode. A simulated sensor drives live glucose, graphs, alerts, meals and reports.
+2. Account, family sharing and Glu-One Plus: switch Demo mode off, then Settings → Account → Sign in with the demo account above. "People you follow" on the Today screen (and in Settings → Sharing) shows a demo person whose simulated readings arrive every 3 minutes from our server, with trend arrows and family alerts.
+3. Account deletion: Settings → Account → Delete account (please use a new account for this, not the demo account).
+
+Real sensor: a video of pairing a sensor and receiving readings is at [VIDEO LINK]. We can ship sensors to the review team on request.
+
+Regulatory: [STATE YOUR CLEARANCE, e.g. the sensor's CE mark / registration numbers, the app's classification, and the countries where Glu-One is offered]. The app displays the sensor's readings and alerts on them; it does not calculate or recommend insulin doses.
+
+Permissions: Bluetooth receives readings from the sensor, also in the background (bluetooth-central) so alerts keep working when the phone is locked. NFC reads the sensor code from the applicator. The camera scans the code on the sensor box. Push notifications deliver alerts to family members who follow someone.

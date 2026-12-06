@@ -1,0 +1,105 @@
+# Glu-One store uploads. Run from app/ with `bundle exec fastlane <platform> <lane>`; the GitHub release
+# workflows call these after building. Actions resolve paths from app/ (the folder that holds fastlane/).
+#
+#   android upload     app bundle -> Play track (PLAY_TRACK, default internal; PLAY_RELEASE_STATUS, default draft)
+#   android metadata   store listing text from fastlane/metadata/android (title, descriptions, release notes)
+#   ios beta           sign with the distribution certificate, archive, upload to TestFlight
+#   ios metadata       App Store listing text and review notes from fastlane/metadata/ios
+
+require "tmpdir"
+
+default_platform(:android)
+
+platform :android do
+  desc "Upload the release app bundle to a Google Play track"
+  lane :upload do
+    upload_to_play_store(
+      track: ENV.fetch("PLAY_TRACK", "internal"),
+      # A new app's releases must stay drafts until the app's first review is done in Play Console.
+      release_status: ENV.fetch("PLAY_RELEASE_STATUS", "draft"),
+      aab: "build/app/outputs/bundle/release/app-release.aab",
+      metadata_path: "fastlane/metadata/android",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: false
+    )
+  end
+
+  desc "Upload the Google Play listing text (title, short and full description)"
+  lane :metadata do
+    upload_to_play_store(
+      metadata_path: "fastlane/metadata/android",
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
+
+platform :ios do
+  def asc_key
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true,
+      in_house: false
+    )
+  end
+
+  desc "Sign, archive and upload to TestFlight (run `flutter build ios --release --no-codesign` first)"
+  lane :beta do
+    bundle_id = ENV.fetch("APP_BUNDLE_ID", "com.gluone.app")
+    key = asc_key
+    setup_ci # temporary keychain on CI
+    # Apple's intermediate certificate, so the distribution certificate is trusted on a fresh machine.
+    wwdr = File.join(Dir.tmpdir, "AppleWWDRCAG3.cer")
+    sh("curl", "-fsSL", "-o", wwdr, "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer")
+    import_certificate(certificate_path: wwdr, keychain_name: "fastlane_tmp_keychain", keychain_password: "")
+    import_certificate(
+      certificate_path: ENV.fetch("IOS_DIST_CERT_PATH"),
+      certificate_password: ENV.fetch("IOS_DIST_CERT_PASSWORD", ""),
+      keychain_name: "fastlane_tmp_keychain",
+      keychain_password: ""
+    )
+    # Downloads the App Store profile for the bundle id, or creates it. The App ID must have Push Notifications,
+    # NFC Tag Reading and Time Sensitive Notifications switched on first (docs/STORE_RELEASE.md).
+    get_provisioning_profile(api_key: key, app_identifier: bundle_id, profile_name: "Glu-One App Store")
+    profile = lane_context[SharedValues::SIGH_NAME]
+    update_code_signing_settings(
+      path: "ios/Runner.xcodeproj",
+      targets: ["Runner"],
+      use_automatic_signing: false,
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      bundle_identifier: bundle_id,
+      code_sign_identity: "Apple Distribution",
+      profile_name: profile
+    )
+    build_app(
+      workspace: "ios/Runner.xcworkspace",
+      scheme: "Runner",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: { provisioningProfiles: { bundle_id => profile } },
+      output_directory: "build/ios/fastlane",
+      output_name: "Glu-One.ipa"
+    )
+    upload_to_testflight(api_key: key, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Upload the App Store listing text and review notes (no binary, no screenshots, no submission)"
+  lane :metadata do
+    upload_to_app_store(
+      api_key: asc_key,
+      metadata_path: "fastlane/metadata/ios",
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+end

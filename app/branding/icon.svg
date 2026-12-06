@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Glu-One app icon: the round sensor seen from above, with a glucose trace settling into range. -->
+  <rect width="1024" height="1024" fill="#1B2D6B"/>
+  <g id="mark">
+    <circle cx="512" cy="512" r="250" fill="none" stroke="#FFFFFF" stroke-width="60"/>
+    <path d="M350 575 C 400 575, 420 440, 475 440 S 545 560, 600 548 S 640 505, 662 505" fill="none" stroke="#3FD0BF" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="668" cy="505" r="38" fill="#FFFFFF"/>
+  </g>
+</svg>

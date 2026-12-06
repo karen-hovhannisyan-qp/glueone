@@ -1,0 +1,22 @@
+PODS:
+  - Flutter (1.0.0)
+  - gluone_sdk (1.0.0):
+    - Flutter
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - gluone_sdk (from `.symlinks/plugins/gluone_sdk/ios`)
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  gluone_sdk:
+    :path: ".symlinks/plugins/gluone_sdk/ios"
+
+SPEC CHECKSUMS:
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  gluone_sdk: 942105ee207a594845f47e357114a698807ef477
+
+PODFILE CHECKSUM: 9580a49fa2c095d51100c20f258df867100b916b
+
+COCOAPODS: 1.17.0

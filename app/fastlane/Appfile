@@ -1,0 +1,5 @@
+# Store identifiers. Change them in the GitHub repository variables (APP_BUNDLE_ID, ANDROID_PACKAGE), not here.
+app_identifier(ENV.fetch("APP_BUNDLE_ID", "com.gluone.app"))
+package_name(ENV.fetch("ANDROID_PACKAGE", "com.gluone.app"))
+json_key_file(ENV["PLAY_JSON_KEY_FILE"]) if ENV["PLAY_JSON_KEY_FILE"]
+team_id(ENV["APPLE_TEAM_ID"]) if ENV["APPLE_TEAM_ID"]

@@ -1,0 +1,26 @@
+{
+  "name": "gluone-api",
+  "version": "1.0.0",
+  "description": "Glu-One server: accounts, cloud backup, sharing, clinics, sensor stock, subscriptions, push alerts, SSN verification and the admin portal.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "seed:demo": "node src/seed-demo.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "@apple/app-store-server-library": "3.1.0",
+    "@fastify/cookie": "11.1.5",
+    "@fastify/helmet": "13.2.0",
+    "@fastify/rate-limit": "11.2.2",
+    "@fastify/static": "10.1.10",
+    "fastify": "5.12.8",
+    "nodemailer": "10.3.1",
+    "pg": "8.23.1"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

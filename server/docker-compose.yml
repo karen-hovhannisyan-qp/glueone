@@ -1,0 +1,52 @@
+# Glu-One server: PostgreSQL + API/portal + Caddy (automatic HTTPS).
+# 1. Copy .env.example to .env and fill it in.  2. Point your domain's DNS at this machine.
+# 3. docker compose up -d --build      (run from this folder; the build context is the repository root)
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Not published on any port: only the API container can reach the database.
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_DB: gluone
+      POSTGRES_USER: gluone
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gluone"]
+      interval: 10s
+
+  api:
+    build:
+      context: ..
+      dockerfile: server/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://gluone:${POSTGRES_PASSWORD}@db:5432/gluone
+      TRUST_PROXY: "true"
+      NODE_ENV: production
+    # The container can't gain privileges or write to its own files; only /tmp is writable.
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to api:8080
+    volumes:
+      - caddy:/data
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  caddy:

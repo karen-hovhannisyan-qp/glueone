@@ -1,0 +1,11 @@
+# The server image only needs server/api and portal (build context is the repository root).
+**/node_modules
+**/.git
+.github
+app
+packages
+docs
+tools
+server/api/public/portal
+server/.env
+server/secrets

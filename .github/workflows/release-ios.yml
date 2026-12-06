@@ -1,0 +1,79 @@
+# Builds the signed iOS app and uploads it to App Store Connect / TestFlight.
+# Start it from the Actions tab ("Run workflow") or by pushing a tag like v1.0.0. Setup: docs/STORE_RELEASE.md.
+name: Release iOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  ios:
+    # Apple requires Xcode 26 (iOS 26 SDK) for uploads since 28 April 2026.
+    runs-on: macos-26
+    environment: release
+    defaults:
+      run:
+        working-directory: app
+    env:
+      APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID || 'com.gluone.app' }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      GLUONE_SERVER_URL: ${{ vars.GLUONE_SERVER_URL }}
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+      FIREBASE_IOS_API_KEY: ${{ vars.FIREBASE_IOS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ vars.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Platform project
+        run: |
+          [ -d ios ] || flutter create --org com.gluone --project-name gluone --platforms ios .
+          python3 tool/configure_platforms.py --bundle-id "$APP_BUNDLE_ID"
+
+      - name: Version
+        run: |
+          echo "BUILD_NUMBER=$(( ${{ vars.BUILD_NUMBER_OFFSET || 0 }} + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "BUILD_NAME_ARG=--build-name=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; fi
+
+      - name: Flutter build (settings, Dart code, pods)
+        run: |
+          python3 tool/write_dart_defines.py
+          flutter build ios --release --no-codesign --build-number="$BUILD_NUMBER" $BUILD_NAME_ARG --dart-define-from-file=dart_defines.json
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: app
+
+      - name: Sign, archive and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 IOS_DIST_CERT_P12_BASE64; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not set (docs/STORE_RELEASE.md)"; exit 1; fi
+          done
+          echo "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          IOS_DIST_CERT_PATH="$RUNNER_TEMP/dist.p12" bundle exec fastlane ios beta
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glu-one-ios-${{ env.BUILD_NUMBER }}
+          path: |
+            app/build/ios/fastlane/*.ipa
+            app/build/ios/fastlane/*.dSYM.zip
+          if-no-files-found: warn

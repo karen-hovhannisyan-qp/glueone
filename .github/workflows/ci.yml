@@ -1,0 +1,128 @@
+# Checks every push and pull request: server tests, portal build, app analysis and tests, and the Android and
+# iOS builds (the iOS build only on main, macOS minutes cost more).
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gluone_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/gluone_test
+    defaults:
+      run:
+        working-directory: server/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/api/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+
+  portal:
+    name: Portal build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portal
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run check-strings
+      - run: npm run build
+
+  app:
+    name: App analyze, test, Android build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ vars.FLUTTER_VERSION }}
+          cache: true
+      - name: Platform projects
+        run: |
+          [ -d android ] || flutter create --org com.gluone --project-name gluone --platforms android,ios .
+          python3 tool/configure_platforms.py
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Glu-One SDK engine tests (JVM)
+        working-directory: app/android
+        run: ./gradlew :gluone_sdk:testDebugUnitTest
+      - name: Android app for testing (demo mode works without a sensor)
+        run: |
+          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" ${GLUONE_SERVER_URL:+--dart-define=GLUONE_SERVER_URL=$GLUONE_SERVER_URL}
+          cp build/app/outputs/flutter-apk/app-release.apk "build/Glu-One-${GITHUB_RUN_NUMBER}.apk"
+        env:
+          GLUONE_SERVER_URL: ${{ vars.STAGING_SERVER_URL }}
+      - name: Download link for the Android app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glu-One-android-${{ github.run_number }}
+          path: app/build/Glu-One-${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    # Mac build minutes cost ten times Linux ones, so this runs only when started by hand (Actions → CI → Run
+    # workflow) or on a version tag, not on every push.
+    name: iOS build (no signing)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ vars.FLUTTER_VERSION }}
+          cache: true
+      - name: Platform projects
+        run: |
+          [ -d ios ] || flutter create --org com.gluone --project-name gluone --platforms android,ios .
+          python3 tool/configure_platforms.py
+      - name: Build for device without signing (compiles the Swift SDK and links the Yuwell library)
+        run: flutter build ios --release --no-codesign

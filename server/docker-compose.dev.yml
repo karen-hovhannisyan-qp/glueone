@@ -1,0 +1,46 @@
+# Glu-One local preview: database + server + portal on your own computer, with demo data, no domain needed.
+#
+#   cd server
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# Then open http://localhost:8080/portal/  (password for every demo account: demo-password,
+# authenticator secret: JBSWY3DPEHPK3PXP). Stop with Ctrl+C; `docker compose -f docker-compose.dev.yml down -v`
+# removes the data so the next start seeds fresh demo data again.
+#
+# Not for the internet: fixed secrets, plain http, demo accounts. Use docker-compose.yml for a real server.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gluone
+      POSTGRES_USER: gluone
+      POSTGRES_PASSWORD: gluone-dev
+    volumes:
+      - devdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gluone"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: server/api/Dockerfile
+    ports: ["8080:8080"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://gluone:gluone-dev@db:5432/gluone
+      PUBLIC_URL: http://localhost:8080
+      # Fixed development key (32 bytes, base64). Only for this local preview.
+      SENSOR_KEY_SECRET: ZGV2LW9ubHktZGV2LW9ubHktZGV2LW9ubHktZGV2ISE=
+      SEED_DEMO_ON_EMPTY: "true"
+      # Live simulated readings for the demo patient, so sharing and the app's family view have data.
+      DEMO_FEED_EMAILS: zainab@gluone.demo
+      LOG_LEVEL: info
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  devdata:
