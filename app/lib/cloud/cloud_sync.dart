@@ -15,6 +15,8 @@ import 'push.dart';
 /// - backs up the running sensor's pairing keys and restores them on a new phone,
 /// - reports pairing and sensor end for the stock records, and checks activation before pairing,
 /// - syncs the meal/activity journal and alert thresholds, and registers the phone for push.
+///
+/// While consent to storing health data is withdrawn, readings, journal and thresholds stay on the phone.
 class CloudSync implements CgmCloudHooks {
   CloudSync({required this.account, required this.cgm, required this.journal, required this.settings}) {
     cgm.cloud = this;
@@ -29,6 +31,7 @@ class CloudSync implements CgmCloudHooks {
   final AppSettings settings;
 
   bool _wasSignedIn = false;
+  bool _wasWithdrawn = false;
   Timer? _journalTimer;
   Timer? _settingsTimer;
   String? _lastAlertSignature;
@@ -41,17 +44,52 @@ class CloudSync implements CgmCloudHooks {
   /// Call once at start-up after the account and CGM controller are loaded.
   Future<void> start() async {
     _wasSignedIn = account.signedIn;
-    if (_wasSignedIn) await onSignedIn();
+    _wasWithdrawn = account.healthConsentWithdrawn;
+    if (!_wasSignedIn) return;
+    await onSignedIn();
+    await _refresh();
   }
 
   void _onAccountChanged() {
+    final withdrawn = account.healthConsentWithdrawn;
     if (account.signedIn && !_wasSignedIn) {
       _wasSignedIn = true;
+      _wasWithdrawn = withdrawn;
       unawaited(onSignedIn());
     } else if (!account.signedIn && _wasSignedIn) {
       _wasSignedIn = false;
       unawaited(_onSignedOut());
+    } else if (account.signedIn && withdrawn != _wasWithdrawn) {
+      _wasWithdrawn = withdrawn;
+      unawaited(_onConsentChanged());
     }
+  }
+
+  /// Consent withdrawn or given again, here or on another phone.
+  Future<void> _onConsentChanged() async {
+    // Also in demo mode: a real sensor may still be running in the background.
+    await _guard(() => GluOneSdk.instance.pauseCloud(account.healthConsentWithdrawn));
+    if (account.healthConsentWithdrawn) return;
+    _lastAlertSignature = null; // the server may have deleted the thresholds
+    await _guard(syncJournal);
+    await _guard(pushAlertSettings);
+  }
+
+  /// The app came to the foreground: consent may have changed on another phone, and the native uploader pauses by itself
+  /// when the server refuses its readings. Also retries what failed to be sent.
+  Future<void> onResumed() async {
+    if (!await _refresh()) return;
+    await _guard(syncJournal);
+    await _guard(pushAlertSettings);
+  }
+
+  /// Reads the account from the server and tells the native uploader whether it may send readings.
+  Future<bool> _refresh() async {
+    if (!await account.refresh()) return false;
+    final stored = account.user?['alertSettings'];
+    if (stored is Map && stored.isEmpty) _lastAlertSignature = null; // deleted on another phone
+    await _guard(() => _configureNative(fresh: true));
+    return true;
   }
 
   Future<void> onSignedIn() async {
@@ -69,9 +107,16 @@ class CloudSync implements CgmCloudHooks {
     await _guard(PushRegistration.unregisterLocal);
   }
 
-  Future<void> _configureNative() async {
+  /// Only a [fresh] answer from the server may end a pause: the uploader may know about a withdrawal that the profile
+  /// saved on this phone doesn't show yet.
+  Future<void> _configureNative({bool fresh = false}) async {
     if (cgm.isDemo || !cgm.sdkAvailable) return;
-    await GluOneSdk.instance.configureCloud(baseUrl: settings.serverUrl, token: account.token);
+    await GluOneSdk.instance.configureCloud(
+      baseUrl: settings.serverUrl,
+      token: account.token,
+      userId: account.userId,
+      paused: account.healthConsentWithdrawn || fresh ? account.healthConsentWithdrawn : null,
+    );
   }
 
   // ------------------------------------------------------------------ sensors
@@ -159,6 +204,7 @@ class CloudSync implements CgmCloudHooks {
       }
       await journal.applyRemote(remote, deleted);
     }
+    if (account.healthConsentWithdrawn) return; // entries wait here until consent is given again
 
     final since = prefs.getInt(_pushedKey) ?? 0;
     final startedAt = DateTime.now().millisecondsSinceEpoch;
@@ -198,11 +244,13 @@ class CloudSync implements CgmCloudHooks {
     if (!_active) return;
     final body = {
       'language': settings.language,
-      'diabetesType': settings.diabetesType,
-      'alertSettings': {
-        'lowMgdl': settings.lowAlert.clamp(55, 100),
-        'highMgdl': settings.highAlert.clamp(0, 400),
-        'urgentLowMgdl': settings.urgentLowAlert.clamp(40, 70),
+      if (!account.healthConsentWithdrawn) ...{
+        'diabetesType': settings.diabetesType,
+        'alertSettings': {
+          'lowMgdl': settings.lowAlert.clamp(55, 100),
+          'highMgdl': settings.highAlert.clamp(0, 400),
+          'urgentLowMgdl': settings.urgentLowAlert.clamp(40, 70),
+        },
       },
     };
     final sig = body.toString();
@@ -215,7 +263,9 @@ class CloudSync implements CgmCloudHooks {
   Future<T?> _guard<T>(Future<T> Function() fn) async {
     try {
       return await fn();
-    } catch (_) {
+    } catch (e) {
+      // Withdrawn on another phone: the refreshed account stops the uploads here too.
+      if (e is ApiException && e.code == 'consent_withdrawn' && !account.healthConsentWithdrawn) await account.refresh();
       return null;
     }
   }

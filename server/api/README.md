@@ -18,7 +18,7 @@ HTTPS); every setting is explained in `server/.env.example`. On first start, `BO
 | Script | Purpose |
 |---|---|
 | `npm start` | the server |
-| `npm test` | 40 tests against a throwaway PostgreSQL database (`TEST_DATABASE_URL`) |
+| `npm test` | 53 tests against a throwaway PostgreSQL database (`TEST_DATABASE_URL`) |
 | `npm run seed:demo` | demo staff, clinic, doctor, patients with 14 days of readings, sensor stock (empty database only) |
 | `node src/seed-review.js` | App Review accounts on any database, see `docs/STORE_RELEASE.md` step 1.8 |
 
@@ -34,6 +34,16 @@ HTTPS); every setting is explained in `server/.env.example`. On first start, `BO
   Losing the secret makes existing backups unreadable; keep a copy.
 - **Account deletion** (`DELETE /v1/me`, the web page `/delete-account`, or an admin in the portal for email
   requests) removes the account and all its data; sensor stock rows stay without the person.
+- **Health-data consent** (GDPR Art. 7(3)) can be withdrawn without deleting the account. While
+  `users.health_consent_withdrawn_at` is set, uploads and changes to diabetes type or alert thresholds are refused with
+  `403 consent_withdrawn`, no alert is stored or sent, and followers and doctors see the person without any health data.
+  Sign-in, billing, sensors, SSN verification, reading one's own data and the export keep working. Existing data stays
+  until the person deletes it (`DELETE /v1/me/health-data`, with the password). Code that writes health data must go
+  through `withHealthConsent` in `src/services/consent.js`. Withdrawal, consent and deletion are in the audit log.
+  A deletion sets `users.health_data_deleted_before` to the time of the withdrawal: phones still hold older entries, and
+  the server skips them if consent is given again.
+  A phone that is refused pauses its uploads. With each new reading it sends an empty `POST /v1/sync/readings`, which
+  answers `403` or `200`, so uploads and family alerts resume by themselves after consent is given on another phone.
 - **Data export** (`GET /v1/me/export`, GDPR Art. 15 and 20) returns the signed-in person's own data, all of it
   whatever their plan: one JSON file, or a zip with one CSV file per table (UTF-8, times in UTC). It is streamed in
   pages, holds no secrets, and names other people only while a share with them is active. Three downloads per hour
@@ -48,7 +58,7 @@ App (`Authorization: Bearer <token>`):
 
 | Area | Endpoints |
 |---|---|
-| Account | `POST /v1/auth/signup`, `login`, `logout`, `password/forgot`, `password/reset`, `password/change`; `GET/PATCH/DELETE /v1/me`; `GET /v1/me/export?format=json\|csv` |
+| Account | `POST /v1/auth/signup`, `login`, `logout`, `password/forgot`, `password/reset`, `password/change`; `GET/PATCH/DELETE /v1/me`; `GET /v1/me/export?format=json\|csv`; `POST /v1/me/consent/withdraw`, `POST /v1/me/consent`, `DELETE /v1/me/health-data` |
 | Push | `POST /v1/devices`, `/v1/devices/unregister` |
 | Sensors | `POST /v1/sensors/activate` (stock check before pairing), `/v1/sensors/:serial/paired`, `/v1/sensors/:serial/ended`; `PUT /v1/sensors/:serial/keys`, `GET /v1/sensors/keys` (backup and restore); `GET /v1/sensors` |
 | SSN (Yuwell) | `POST /v1/ssn/check`, `/v1/ssn/report`; `GET /v1/time` |

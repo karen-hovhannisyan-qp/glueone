@@ -1,8 +1,8 @@
 # Known issues
 
 Found on 2026-12-28 while running the server, the portal and the Android app locally for the first time.
-None of the open issues below is fixed yet. The **Task** column holds the Jira number. Issues 1, 2, 5, 7, 8 and 9 are not in the
-task list of 25 December 2026 (`docs/GDPR_TASKS.md`); ask the project manager for a task before starting one.
+None of the open issues below is fixed yet. The **Task** column holds the Jira number. Issues 1, 2, 5, 7, 8, 9 and 10 are not in
+the task list of 25 December 2026 (`docs/GDPR_TASKS.md`); ask the project manager for a task before starting one.
 
 | # | Issue | Area | Priority | Task |
 |---|---|---|---|---|
@@ -13,6 +13,7 @@ task list of 25 December 2026 (`docs/GDPR_TASKS.md`); ask the project manager fo
 | 7 | [One person's journal goes into another person's account](#7-one-persons-journal-goes-into-another-persons-account) | App | Critical | None |
 | 8 | [Signing in overwrites the profile on the server](#8-signing-in-overwrites-the-profile-on-the-server) | App | High | None |
 | 9 | [Health data can move to a new phone through Android's transfer](#9-health-data-can-move-to-a-new-phone-through-androids-transfer) | App | Medium | None |
+| 10 | [Two password checks have no lock](#10-two-password-checks-have-no-lock) | Server | Medium | None |
 
 ## Open issues
 
@@ -81,6 +82,14 @@ task list of 25 December 2026 (`docs/GDPR_TASKS.md`); ask the project manager fo
 - **How we know:** read in the code, not tried on a phone.
 - **Suggested fix:** let `app/tool/configure_platforms.py` add a `dataExtractionRules` file that excludes everything.
   Related to GLU-15.
+
+### 10. Two password checks have no lock
+
+- **What happens:** wrong passwords for deleting the account or changing the password don't count towards the lock after
+  10 wrong sign-ins. Someone holding a stolen session could keep guessing, limited only by the general request limit.
+- **Where:** `DELETE /v1/me` in `server/api/src/routes/me.js` and `POST /v1/auth/password/change`.
+- **How we know:** found on 2026-12-29 while reviewing GLU-2. Read in the code, not tried.
+- **Suggested fix:** use `loginGuard.confirmPassword()`, as `DELETE /v1/me/health-data` already does.
 
 ## Fixed
 

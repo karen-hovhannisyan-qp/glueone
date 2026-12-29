@@ -16,6 +16,12 @@ function tempPassword() {
   return randomBytes(9).toString('base64url');
 }
 
+/** Diabetes type and alert thresholds are health data: not shown after the person withdrew consent. */
+function staffView(u) {
+  const user = { ...publicUser(u), disabled: !!u.disabled_at };
+  return u.health_consent_withdrawn_at ? { ...user, diabetesType: null, alertSettings: {} } : user;
+}
+
 export default async function staffRoutes(app, { db, config, services }) {
   const staff = [app.auth, portalOnly, app.requireRole('support', 'admin')];
   const admin = [app.auth, portalOnly, app.requireRole('admin')];
@@ -71,7 +77,7 @@ export default async function staffRoutes(app, { db, config, services }) {
     const sync = await db.one('select max(t) as last_upload, count(*)::int as readings_7d from readings where user_id = $1 and t > now() - interval \'7 days\'', [u.id]);
     await audit(db, req, 'user.view', 'user', u.id);
     return {
-      user: { ...publicUser(u), disabled: !!u.disabled_at, lastLoginAt: u.last_login_at, consentVersion: u.consent_version, consentAt: u.consent_at },
+      user: { ...staffView(u), lastLoginAt: u.last_login_at, consentVersion: u.consent_version, consentAt: u.consent_at },
       entitlement: await entitlementFor(db, u.id),
       sensors: sensors.map((s) => ({ serial: s.serial, status: s.status, pairedAt: s.paired_at, expiresAt: s.expires_at, endedAt: s.ended_at, endReason: s.end_reason, ssnStatus: s.ssn_status })),
       devices: devices.map((d) => ({ platform: d.platform, appVersion: d.app_version, lastSeenAt: d.last_seen_at })),
@@ -95,7 +101,7 @@ export default async function staffRoutes(app, { db, config, services }) {
     if (!u) throw new HttpError(404, 'user_not_found');
     if (req.body.disabled) await db.query('delete from sessions where user_id = $1', [u.id]);
     await audit(db, req, 'user.update', 'user', u.id, req.body);
-    return { user: { ...publicUser(u), disabled: !!u.disabled_at } };
+    return { user: staffView(u) };
   });
 
   // For deletion requests that arrive by email (people who can no longer sign in). Administrators only, and the

@@ -36,8 +36,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
     // The native engine kept running while the UI was paused; pull what it collected.
-    if (state == AppLifecycleState.resumed) context.app.cgm.reload();
+    context.app.cgm.reload();
+    unawaited(context.app.cloud.onResumed());
   }
 
   @override

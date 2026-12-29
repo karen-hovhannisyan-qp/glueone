@@ -2,6 +2,7 @@
 // Every view of a patient's data is written to the audit log.
 import { HttpError, audit, clampInt, msToDate } from '../../http.js';
 import { normalizeInviteCode } from '../../security.js';
+import { assertHealthConsent } from '../../services/consent.js';
 import { agp, glucoseStats } from '../../services/stats.js';
 import { portalOnly } from './auth.js';
 
@@ -27,7 +28,7 @@ export default async function clinicRoutes(app, { db }) {
   app.get('/v1/portal/patients', { preHandler: doctor }, async (req) => {
     const { rows } = await db.query(
       `select s.id as share_id, s.clinic_id, c.name as clinic_name, s.accepted_at,
-              u.id, u.name, u.email, u.phone, u.diabetes_type,
+              u.id, u.name, u.email, u.phone, u.diabetes_type, u.health_consent_withdrawn_at is not null as paused,
               r.t as last_t, r.mgdl as last_mgdl, r.trend as last_trend,
               agg.n, agg.mean, agg.in_range, agg.below, agg.very_low,
               sen.expires_at as sensor_expires
@@ -47,12 +48,13 @@ export default async function clinicRoutes(app, { db }) {
     );
     await audit(db, req, 'patients.list', 'clinic', null, { count: rows.length });
     return {
+      // Consent withdrawn: the patient stays in the list, without any health data.
       patients: rows.map((p) => ({
-        id: p.id, name: p.name, email: p.email, phone: p.phone, diabetesType: p.diabetes_type,
+        id: p.id, name: p.name, email: p.email, phone: p.phone, consentWithdrawn: p.paused, diabetesType: p.paused ? null : p.diabetes_type,
         clinicId: p.clinic_id, clinicName: p.clinic_name, sharedAt: p.accepted_at,
-        latest: p.last_t ? { t: p.last_t.getTime(), mgdl: p.last_mgdl, trend: p.last_trend } : null,
-        days14: p.n ? { readings: p.n, mean: Math.round(p.mean), inRange: Math.round(p.in_range), below: Math.round(p.below * 10) / 10, veryLow: Math.round(p.very_low * 10) / 10 } : null,
-        sensorExpires: p.sensor_expires,
+        latest: p.last_t && !p.paused ? { t: p.last_t.getTime(), mgdl: p.last_mgdl, trend: p.last_trend } : null,
+        days14: p.n && !p.paused ? { readings: p.n, mean: Math.round(p.mean), inRange: Math.round(p.in_range), below: Math.round(p.below * 10) / 10, veryLow: Math.round(p.very_low * 10) / 10 } : null,
+        sensorExpires: p.paused ? null : p.sensor_expires,
       })),
     };
   });
@@ -85,6 +87,7 @@ export default async function clinicRoutes(app, { db }) {
 
   app.get('/v1/portal/patients/:id/summary', { preHandler: doctor }, async (req) => {
     await assertPatient(req);
+    await assertHealthConsent(db, req.params.id);
     const days = clampInt(req.query.days, 1, 90, 14);
     const tz = clampInt(req.query.tz, -14 * 60, 14 * 60, 180); // minutes east of UTC; Iraq is +180
     const to = new Date();
@@ -123,6 +126,7 @@ export default async function clinicRoutes(app, { db }) {
 
   app.get('/v1/portal/patients/:id/readings', { preHandler: doctor }, async (req) => {
     await assertPatient(req);
+    await assertHealthConsent(db, req.params.id);
     const to = req.query.to ? msToDate(req.query.to, 'to') : new Date();
     const from = req.query.from ? msToDate(req.query.from, 'from') : new Date(to.getTime() - DAY);
     if (to - from > 3 * DAY) throw new HttpError(400, 'range_too_long', 'at most 3 days per request');

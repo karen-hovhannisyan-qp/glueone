@@ -33,7 +33,8 @@ export function PatientReport() {
 
   const meals = useMemo(() => (trace.data?.journal || []).filter((j) => j.kind === 'meal'), [trace.data]);
 
-  if (error) return <Page title={t('patient')}><ErrorNote error={error} /></Page>;
+  const remove = <div className="no-print"><button className="btn btn-quiet btn-danger" onClick={unlink}>{t('remove_patient')}</button></div>;
+  if (error) return <Page title={t('patient')}><ErrorNote error={error} />{error.code === 'consent_withdrawn' ? remove : null}</Page>;
   if (!data) return <Page title={t('patient')}><Loading /></Page>;
   const p = data.patient;
   const s = data.stats;
@@ -129,7 +130,7 @@ export function PatientReport() {
       )}
 
       <p className="muted small">{t('report_footer', { d: dateTime(lang, data.period.to) })}</p>
-      <div className="no-print"><button className="btn btn-quiet btn-danger" onClick={unlink}>{t('remove_patient')}</button></div>
+      {remove}
     </Page>
   );
 }

@@ -1,6 +1,7 @@
 // Sharing: patients invite family (followers) or a clinic with a one-time code; followers see readings and alerts.
 import { HttpError, audit, msToDate } from '../http.js';
 import { newInviteCode, normalizeInviteCode } from '../security.js';
+import { assertHealthConsent } from '../services/consent.js';
 
 const DAY = 86_400_000;
 
@@ -76,16 +77,20 @@ export default async function shareRoutes(app, { db, services }) {
 
   app.get('/v1/following', { preHandler: app.auth }, async (req) => {
     const { rows } = await db.query(
-      `select s.id as share_id, s.alerts, u.id as owner_id, u.name, u.alert_settings, r.t, r.mgdl, r.trend
+      `select s.id as share_id, s.alerts, u.id as owner_id, u.name, u.health_consent_withdrawn_at is not null as paused, u.alert_settings,
+              r.t, r.mgdl, r.trend
          from shares s join users u on u.id = s.owner_id
-         left join lateral (select t, mgdl, trend from readings where user_id = u.id and mgdl is not null order by t desc limit 1) r on true
+         left join lateral (select t, mgdl, trend from readings where user_id = u.id and mgdl is not null
+                              and u.health_consent_withdrawn_at is null order by t desc limit 1) r on true
         where s.follower_id = $1 and s.kind = 'follower' and s.status = 'active' order by u.name`,
       [req.user.id],
     );
     return {
       following: rows.map((r) => ({
         shareId: r.share_id, ownerId: r.owner_id, name: r.name, alerts: r.alerts,
-        lowMgdl: r.alert_settings?.lowMgdl ?? 70, highMgdl: r.alert_settings?.highMgdl ?? null,
+        // Paused: the patient withdrew consent to health data. Only the link itself is shown until they give it again.
+        paused: r.paused,
+        lowMgdl: (!r.paused && r.alert_settings?.lowMgdl) || 70, highMgdl: r.paused ? null : r.alert_settings?.highMgdl ?? null,
         latest: r.t ? { t: r.t.getTime(), mgdl: r.mgdl, trend: r.trend } : null,
       })),
     };
@@ -94,6 +99,7 @@ export default async function shareRoutes(app, { db, services }) {
   app.get('/v1/following/:ownerId/readings', { preHandler: app.auth }, async (req) => {
     const share = await db.one("select id from shares where owner_id = $1 and follower_id = $2 and kind = 'follower' and status = 'active'", [req.params.ownerId, req.user.id]);
     if (!share) throw new HttpError(404, 'share_not_found');
+    await assertHealthConsent(db, req.params.ownerId);
     const to = req.query.to ? msToDate(req.query.to, 'to') : new Date();
     const from = req.query.from ? msToDate(req.query.from, 'from') : new Date(to - DAY);
     if (to - from > 7 * DAY) throw new HttpError(400, 'range_too_long', 'followers can read at most 7 days per request');

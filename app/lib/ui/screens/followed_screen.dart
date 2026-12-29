@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../cloud/api.dart';
 import '../../core/glucose.dart';
 import '../../core/stats.dart';
 import '../widgets/charts.dart';
@@ -24,6 +25,8 @@ class _FollowedScreenState extends State<FollowedScreen> {
   List<GPoint> _points = [];
   int? _trend;
   bool _alerts = true;
+  /// They withdrew consent to storing health data: nothing is shown until they give it again.
+  late bool _paused = widget.person['paused'] == true;
   String? _error;
   Timer? _timer;
 
@@ -54,11 +57,22 @@ class _FollowedScreenState extends State<FollowedScreen> {
       if (!mounted) return;
       setState(() {
         _error = null;
+        _paused = false;
         _points = [for (final x in list) GPoint(DateTime.fromMillisecondsSinceEpoch(x['t'] as int), x['mgdl'] as int)];
         _trend = list.isEmpty ? null : list.last['trend'] as int?;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = cloudError(context.s, e));
+      if (!mounted) return;
+      if (e is ApiException && e.code == 'consent_withdrawn') {
+        setState(() {
+          _error = null;
+          _paused = true;
+          _points = [];
+          _trend = null;
+        });
+      } else {
+        setState(() => _error = cloudError(context.s, e));
+      }
     }
   }
 
@@ -107,43 +121,47 @@ class _FollowedScreenState extends State<FollowedScreen> {
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
           if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Notice(text: _error!, tone: NoticeTone.danger)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-            child: Panel(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(last == null ? '—' : u.value(last.mgdl),
-                      textDirection: TextDirection.ltr,
-                      style: context.text.displayMedium?.copyWith(color: range == null || !fresh ? c.muted : rangeColor(c, range, asText: true))),
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(u.label, style: context.text.labelSmall),
-                  ),
-                  const SizedBox(width: 10),
-                  if (_trend != null && fresh) Padding(padding: const EdgeInsets.only(bottom: 8), child: TrendArrow(trend: _trend!, color: c.inkSoft)),
+          if (_paused)
+            Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 12), child: Notice(text: s.t('follow_paused_body'), tone: NoticeTone.warn))
+          else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(last == null ? '—' : u.value(last.mgdl),
+                        textDirection: TextDirection.ltr,
+                        style: context.text.displayMedium?.copyWith(color: range == null || !fresh ? c.muted : rangeColor(c, range, asText: true))),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(u.label, style: context.text.labelSmall),
+                    ),
+                    const SizedBox(width: 10),
+                    if (_trend != null && fresh) Padding(padding: const EdgeInsets.only(bottom: 8), child: TrendArrow(trend: _trend!, color: c.inkSoft)),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(last == null ? s.t('follow_no_data') : s.t('updated_ago', {'ago': agoText(context, last.time)}), style: context.text.bodyMedium?.copyWith(color: c.inkSoft)),
+                  if (last != null && !fresh) ...[const SizedBox(height: 10), Notice(text: s.t('follow_stale'), tone: NoticeTone.warn)],
                 ]),
-                const SizedBox(height: 6),
-                Text(last == null ? s.t('follow_no_data') : s.t('updated_ago', {'ago': agoText(context, last.time)}), style: context.text.bodyMedium?.copyWith(color: c.inkSoft)),
-                if (last != null && !fresh) ...[const SizedBox(height: 10), Notice(text: s.t('follow_stale'), tone: NoticeTone.warn)],
-              ]),
-            ),
-          ),
-          Section(
-            title: s.t('last_hours', {'h': 24}),
-            child: Panel(
-              padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-              child: GlucoseChart(
-                points: _points,
-                from: now.subtract(const Duration(hours: 24)),
-                to: now,
-                targets: context.targets,
-                units: u,
-                hourLabel: context.fmt.hour,
-                timeLabel: context.fmt.time,
               ),
             ),
-          ),
+            Section(
+              title: s.t('last_hours', {'h': 24}),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+                child: GlucoseChart(
+                  points: _points,
+                  from: now.subtract(const Duration(hours: 24)),
+                  to: now,
+                  targets: context.targets,
+                  units: u,
+                  hourLabel: context.fmt.hour,
+                  timeLabel: context.fmt.time,
+                ),
+              ),
+            ),
+          ],
           SwitchListTile(
             secondary: const Icon(Icons.notifications_active_outlined),
             title: Text(s.t('follow_alerts')),

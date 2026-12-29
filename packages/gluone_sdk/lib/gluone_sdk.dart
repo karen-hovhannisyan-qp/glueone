@@ -346,8 +346,14 @@ class GluOneSdk {
 
   /// Lets the native engine upload readings to the Glu-One server on its own (also in the background).
   /// Pass nulls to stop uploading, e.g. on sign-out.
-  Future<void> configureCloud({String? baseUrl, String? token}) =>
-      _methods.invokeMethod('configureCloud', {'baseUrl': baseUrl, 'token': token});
+  /// [paused] starts it paused, see [pauseCloud]; null keeps the current state.
+  /// Readings that wait to be uploaded are only ever sent for the [userId] they were waiting for.
+  Future<void> configureCloud({String? baseUrl, String? token, String? userId, bool? paused}) =>
+      _methods.invokeMethod('configureCloud', {'baseUrl': baseUrl, 'token': token, 'userId': userId, 'paused': paused});
+
+  /// Consent to storing health data was withdrawn (true) or given again (false). While paused no reading is sent, but
+  /// the engine keeps asking the server, so uploads resume by themselves when consent is given on another phone.
+  Future<void> pauseCloud(bool paused) => _methods.invokeMethod('pauseCloud', {'paused': paused});
 
   /// The running sensor's pairing keys, for backup to the user's account. Null when no sensor is active.
   Future<Map<String, dynamic>?> exportSensorKeys() async {

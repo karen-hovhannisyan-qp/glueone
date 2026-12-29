@@ -14,7 +14,7 @@ export function createDemoFeed({ db, alerts, config, log = console, now = () => 
   async function tick() {
     if (!config.demoFeedEmails.length) return 0;
     let stored = 0;
-    const users = await db.query('select id from users where lower(email) = any($1::text[])', [config.demoFeedEmails]);
+    const users = await db.query('select id from users where lower(email) = any($1::text[]) and health_consent_withdrawn_at is null', [config.demoFeedEmails]);
     const end = Math.floor(now() / STEP) * STEP;
     for (const u of users.rows) {
       const last = await db.one('select max(t) as t from readings where user_id = $1 and sensor_serial = $2', [u.id, DEMO_SERIAL]);

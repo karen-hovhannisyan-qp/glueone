@@ -8,6 +8,7 @@ import '../../core/glucose.dart';
 import '../widgets/charts.dart';
 import '../widgets/cloud_widgets.dart';
 import '../widgets/common.dart';
+import 'account/consent_screen.dart';
 import 'followed_screen.dart';
 import 'plans_screen.dart';
 
@@ -206,6 +207,11 @@ class _SharingScreenState extends State<SharingScreen> {
           child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
             if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Notice(text: _error!, tone: NoticeTone.danger)),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
+            if (app.account.healthConsentWithdrawn)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Notice(text: s.t('share_paused'), tone: NoticeTone.warn, action: s.t('details'), onAction: () => ConsentScreen.open(context)),
+              ),
             Section(
               title: s.t('share_followers'),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -283,7 +289,7 @@ class FollowingTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.favorite_outline),
       title: Text((person['name'] as String?) ?? ''),
-      subtitle: Text(t == null ? s.t('follow_no_data') : agoText(context, t)),
+      subtitle: Text(person['paused'] == true ? s.t('follow_paused') : t == null ? s.t('follow_no_data') : agoText(context, t)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (v != null)
           Text(context.units.value(v),

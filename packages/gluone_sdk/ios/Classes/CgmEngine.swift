@@ -12,7 +12,13 @@ final class CgmEngine: NSObject, CgmSessionHost, BleLinkListener {
     let logger = CgmLogger()
     let store = CgmSqliteStore()
     let alerts = CgmAlerts()
-    private(set) lazy var cloud = CloudUploader { [weak self] msg in self?.logger.log("cloud", msg) }
+    private(set) lazy var cloud = CloudUploader(
+        fetch: { [weak self] sensorId, after in
+            guard let self = self else { return [] }
+            return self.queue.sync { self.store.readingsAfter(sensorId, afterId: after, limit: 2000) }
+        },
+        log: { [weak self] msg in self?.logger.log("cloud", msg) }
+    )
     private let codec = YuwellCodec()
     private let algorithm = YuwellAlgorithm()
     private var link: BleLink?
@@ -134,11 +140,7 @@ final class CgmEngine: NSObject, CgmSessionHost, BleLinkListener {
 
     private func scheduleUpload(delay: TimeInterval = 5) {
         guard let s = activeSensor else { return }
-        let sensorId = s.id
-        cloud.schedule(serialName: s.name, delay: delay) { [weak self] after in
-            guard let self = self else { return [] }
-            return self.queue.sync { self.store.readingsAfter(sensorId, afterId: after, limit: 2000) }
-        }
+        cloud.schedule(sensorId: s.id, serialName: s.name, delay: delay)
     }
 
     /// Pairing keys of the running sensor, for the app's cloud backup.
