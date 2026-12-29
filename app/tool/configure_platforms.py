@@ -91,7 +91,7 @@ def android(app_id):
     // locally; never commit it or the keystore). Without it, release builds fall back to the debug key.
     signingConfigs {
         create("release") {
-            val props = java.util.Properties()
+            val props = Properties()
             val f = rootProject.file("key.properties")
             if (f.exists()) f.inputStream().use { props.load(it) }
             keyAlias = props.getProperty("keyAlias")
@@ -103,6 +103,8 @@ def android(app_id):
 
     buildTypes {'''
         g = sub_once(r'    buildTypes \{', block, g, 'buildTypes block')
+        # Must be an import: inside a Gradle script `java` is the Java plugin extension, so `java.util` doesn't resolve.
+        g = 'import java.util.Properties\n\n' + g
         g = sub_once(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
                      'signingConfig = if (rootProject.file("key.properties").exists()) signingConfigs.getByName("release") '
                      'else signingConfigs.getByName("debug")', g, 'debug signing line in buildTypes.release')
@@ -165,8 +167,13 @@ kotlin {{
         # Readings, sensor keys and the session are restored from the Glu-One account instead; Android backups of
         # Keystore-encrypted data can't be decrypted on another phone anyway.
         extra += '\n        android:allowBackup="false"'
+    if 'tools:replace' not in tag:
+        # Yuwell's library sets allowBackup="true"; without this the manifest merger stops the build.
+        extra += '\n        tools:replace="android:allowBackup"'
     if extra:
         x = x.replace(tag, tag[:-1] + extra + '>', 1)
+    if 'xmlns:tools' not in x:
+        x = sub_once(r'<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', x, '<manifest>')
     if 'default_notification_icon' not in x:
         meta = '''        <!-- Family alerts sent through Firebase Cloud Messaging -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_gluone" />
@@ -337,7 +344,7 @@ def ios(bundle_id):
             body = '\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;' + body
         return m.group(1) + body + m.group(3)
 
-    pbx = re.sub(r'(isa = XCBuildConfiguration;\s*buildSettings = \{)(.*?)(\n\t\t\t\};)', add_entitlements, pbx, flags=re.S)
+    pbx = re.sub(r'(isa = XCBuildConfiguration;\s*(?:baseConfigurationReference = [^\n]*\n\s*)?buildSettings = \{)(.*?)(\n\t\t\t\};)', add_entitlements, pbx, flags=re.S)
     if pbx.count('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;') < 3:
         fail('could not add CODE_SIGN_ENTITLEMENTS to the Runner Debug/Release/Profile configurations')
 

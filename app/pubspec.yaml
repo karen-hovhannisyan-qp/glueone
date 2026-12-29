@@ -25,6 +25,8 @@ dependencies:
   in_app_purchase: ^3.3.1
   share_plus: ^13.3.1
   url_launcher: ^6.3.1
+  # "Download my data": the system window that saves a file to a folder the person chooses.
+  flutter_file_dialog: ^3.3.8
 
 dev_dependencies:
   flutter_test:

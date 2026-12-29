@@ -1,10 +1,11 @@
-// The signed-in user's own account: profile, entitlements, devices, account deletion.
+// The signed-in user's own account: profile, entitlements, data export, devices, account deletion.
 import { HttpError, audit, publicUser } from '../http.js';
 import { verifyPassword } from '../security.js';
 import { deleteAccount } from '../services/accounts.js';
+import { EXPORT_FORMATS, beginExport, exportFailed } from '../services/export.js';
 import { entitlementFor } from '../services/plans.js';
 
-export default async function meRoutes(app, { db }) {
+export default async function meRoutes(app, { db, log }) {
   app.get('/v1/me', { preHandler: app.auth }, async (req) => {
     const ent = await entitlementFor(db, req.user.id);
     return { user: publicUser(req.user), ...ent };
@@ -43,6 +44,32 @@ export default async function meRoutes(app, { db }) {
       [req.user.id, b.name ?? null, 'phone' in b, b.phone ?? null, b.language ?? null, 'diabetesType' in b, b.diabetesType ?? null, b.alertSettings ?? null],
     );
     return { user: publicUser(user) };
+  });
+
+  // GDPR Art. 15 and 20: all of the person's data, whatever their plan's historyDays.
+  app.get('/v1/me/export', {
+    preHandler: app.auth,
+    exposeHeadRoute: false, // a HEAD request would use up the hourly download
+    schema: { querystring: { type: 'object', properties: { format: { type: 'string', enum: Object.keys(EXPORT_FORMATS), default: 'json' } } } },
+  }, async (req, reply) => {
+    const { format } = req.query;
+    const { contentType, extension, stream } = EXPORT_FORMATS[format];
+    await beginExport(db, req, format);
+    const failed = () => exportFailed(db, req, format).catch((e) => log.warn({ err: e.message }, 'export failure not logged'));
+    // The phone may already have disconnected while the limit was checked.
+    if (reply.raw.destroyed) {
+      await failed();
+      return reply.hijack();
+    }
+    let sent = false;
+    // An error before the first byte is answered with a normal 500, which finishes too.
+    reply.raw.once('finish', () => { sent = reply.raw.statusCode === 200; });
+    reply.raw.once('close', () => { if (!sent) failed(); });
+    const day = new Date().toISOString().slice(0, 10);
+    return reply
+      .header('Content-Type', contentType)
+      .header('Content-Disposition', `attachment; filename="glu-one-data-${day}.${extension}"`)
+      .send(stream(db, req.user.id));
   });
 
   // App Store guideline 5.1.1(v): people can delete their account, and its data, from inside the app.

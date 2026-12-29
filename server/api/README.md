@@ -18,7 +18,7 @@ HTTPS); every setting is explained in `server/.env.example`. On first start, `BO
 | Script | Purpose |
 |---|---|
 | `npm start` | the server |
-| `npm test` | 25 tests against a throwaway PostgreSQL database (`TEST_DATABASE_URL`) |
+| `npm test` | 40 tests against a throwaway PostgreSQL database (`TEST_DATABASE_URL`) |
 | `npm run seed:demo` | demo staff, clinic, doctor, patients with 14 days of readings, sensor stock (empty database only) |
 | `node src/seed-review.js` | App Review accounts on any database, see `docs/STORE_RELEASE.md` step 1.8 |
 
@@ -34,6 +34,12 @@ HTTPS); every setting is explained in `server/.env.example`. On first start, `BO
   Losing the secret makes existing backups unreadable; keep a copy.
 - **Account deletion** (`DELETE /v1/me`, the web page `/delete-account`, or an admin in the portal for email
   requests) removes the account and all its data; sensor stock rows stay without the person.
+- **Data export** (`GET /v1/me/export`, GDPR Art. 15 and 20) returns the signed-in person's own data, all of it
+  whatever their plan: one JSON file, or a zip with one CSV file per table (UTF-8, times in UTC). It is streamed in
+  pages, holds no secrets, and names other people only while a share with them is active. Three downloads per hour
+  for each format (`429 export_limited`); a failed one doesn't count, up to five attempts. Each is written to `audit_log`
+  as `user.export` or `user.export_failed`. The exported columns are listed in `src/services/export.js`. Trend codes:
+  2 rising fast, 1 rising, 0 steady, -1 falling, -2 falling fast, -3 falling fast and low, 10 none.
 - Rate limits on sign-in, sign-up and password reset; Helmet security headers and a strict content security policy.
 
 ## Endpoints
@@ -42,7 +48,7 @@ App (`Authorization: Bearer <token>`):
 
 | Area | Endpoints |
 |---|---|
-| Account | `POST /v1/auth/signup`, `login`, `logout`, `password/forgot`, `password/reset`, `password/change`; `GET/PATCH/DELETE /v1/me` |
+| Account | `POST /v1/auth/signup`, `login`, `logout`, `password/forgot`, `password/reset`, `password/change`; `GET/PATCH/DELETE /v1/me`; `GET /v1/me/export?format=json\|csv` |
 | Push | `POST /v1/devices`, `/v1/devices/unregister` |
 | Sensors | `POST /v1/sensors/activate` (stock check before pairing), `/v1/sensors/:serial/paired`, `/v1/sensors/:serial/ended`; `PUT /v1/sensors/:serial/keys`, `GET /v1/sensors/keys` (backup and restore); `GET /v1/sensors` |
 | SSN (Yuwell) | `POST /v1/ssn/check`, `/v1/ssn/report`; `GET /v1/time` |

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -51,17 +52,47 @@ class GluApi {
     } catch (_) {
       throw ApiException(0, 'network');
     }
-    var json = <String, dynamic>{};
-    if (res.body.isNotEmpty) {
-      try {
-        json = Map<String, dynamic>.from(jsonDecode(res.body) as Map);
-      } catch (_) {
-        // not JSON (proxy error page)
-      }
-    }
-    if (res.statusCode >= 400) {
-      throw ApiException(res.statusCode, (json['error'] as String?) ?? 'http_${res.statusCode}', json['detail'] as String?);
-    }
+    final json = _decode(res.body);
+    if (res.statusCode >= 400) throw _error(res.statusCode, json);
     return json;
   }
+
+  /// Saves a response of any size to [file] as it arrives. If anything goes wrong, no partial file is left.
+  Future<void> download(String path, File file, {Map<String, String>? query}) async {
+    if (baseUrl.isEmpty) throw ApiException(0, 'server_not_set');
+    final client = http.Client();
+    try {
+      final req = http.Request('GET', _uri(path, query));
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      final res = await client.send(req).timeout(_timeout);
+      if (res.statusCode >= 400) throw _error(res.statusCode, _decode(await res.stream.bytesToString().timeout(_timeout)));
+      final out = await file.open(mode: FileMode.write);
+      try {
+        // The time limit is for silence, not for the whole download.
+        await for (final chunk in res.stream.timeout(_timeout)) {
+          await out.writeFrom(chunk);
+        }
+      } finally {
+        await out.close();
+      }
+    } catch (e) {
+      if (await file.exists()) await file.delete();
+      if (e is ApiException || e is FileSystemException) rethrow;
+      throw ApiException(0, 'network');
+    } finally {
+      client.close();
+    }
+  }
+
+  static Map<String, dynamic> _decode(String body) {
+    if (body.isEmpty) return {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(body) as Map);
+    } catch (_) {
+      return {}; // not JSON (proxy error page)
+    }
+  }
+
+  static ApiException _error(int status, Map<String, dynamic> json) =>
+      ApiException(status, (json['error'] as String?) ?? 'http_$status', json['detail'] as String?);
 }

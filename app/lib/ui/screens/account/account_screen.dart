@@ -7,6 +7,7 @@ import '../../../app.dart';
 import '../../widgets/cloud_widgets.dart';
 import '../../widgets/common.dart';
 import '../plans_screen.dart';
+import 'export_sheet.dart';
 
 /// The signed-in account: plan, sign out, and account deletion (required by the App Store and Google Play).
 class AccountScreen extends StatelessWidget {
@@ -43,6 +44,12 @@ class AccountScreen extends StatelessWidget {
             leading: const Icon(Icons.description_outlined),
             title: Text(s.t('acc_privacy_policy')),
             onTap: () => openLegal(context, 'privacy'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: Text(s.t('acc_export')),
+            subtitle: Text(s.t('acc_export_body')),
+            onTap: () => ExportSheet.show(context),
           ),
           const Divider(),
           ListTile(
