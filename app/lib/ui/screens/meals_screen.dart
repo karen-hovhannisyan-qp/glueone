@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
-import '../../core/glucose.dart';
 import '../../core/stats.dart';
 import '../../data/journal.dart';
 import '../widgets/charts.dart';

@@ -55,7 +55,7 @@ tools/check_placeholders.py  lists the [PLACEHOLDERS] left in legal pages and li
 
 | Part | Status |
 |---|---|
-| Server (accounts, sync, sharing, alerts, sensors, SSN, purchases, portal API, account deletion, review demo feed) | 25 tests pass against PostgreSQL |
+| Server (accounts, sync, sharing, alerts, sensors, SSN, purchases, portal API, account deletion, review demo feed) | 40 tests pass against PostgreSQL |
 | Portal | Builds; all three languages checked by script; screens reviewed in English and Arabic |
 | Account deletion web page | Tested end to end in a browser against the running server, English and Arabic |
 | Android engine core | 41 JVM tests pass, including byte-level checks against the real Yuwell `ProtocolTools` |

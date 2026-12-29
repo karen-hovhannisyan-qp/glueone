@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'app.dart';
@@ -6,6 +8,7 @@ import 'cgm/demo_source.dart';
 import 'cgm/source.dart';
 import 'cloud/account.dart';
 import 'cloud/cloud_sync.dart';
+import 'cloud/data_export.dart';
 import 'cloud/purchases.dart';
 import 'data/journal.dart';
 import 'data/settings.dart';
@@ -22,6 +25,7 @@ Future<void> main() async {
   final cloud = CloudSync(account: account, cgm: cgm, journal: journal, settings: settings);
   final purchases = Purchases(account)..start();
   runApp(GluOneApp(settings: settings, cgm: cgm, journal: journal, account: account, cloud: cloud, purchases: purchases));
+  unawaited(DataExport.cleanUp());
   await startCgm(settings, cgm, journal);
   await cloud.start();
 }

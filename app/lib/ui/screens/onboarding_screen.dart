@@ -63,7 +63,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.s;
     final c = context.c;
     return AppScope.watch(context, (context, app) {
       return Scaffold(
