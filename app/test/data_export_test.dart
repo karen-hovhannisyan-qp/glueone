@@ -236,6 +236,51 @@ void main() {
     expect(find.byType(ExportSheet), findsNothing, reason: 'it can be closed when nothing is running');
   });
 
+  testWidgets('the sheet can be closed while the save window gives no answer', (tester) async {
+    final s = S('en');
+    final save = Completer<bool>();
+    final discarded = <String>[];
+    await pump(
+      tester,
+      'en',
+      Builder(builder: (context) => Scaffold(body: TextButton(onPressed: () => ExportSheet.show(context, download: (_, _) async => File('a.zip'), save: (_, _) => save.future, discard: (file) async => discarded.add(file.path)), child: const Text('open')))),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(s.t('acc_export_csv')));
+    await tester.pumpAndSettle();
+    expect(find.text(s.t('acc_export_busy')), findsNothing);
+
+    // The copy finishes while the sheet is closing: only the sheet goes, and the file is not deleted under the copy.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(ExportSheet), findsOneWidget);
+    expect(discarded, isEmpty);
+    save.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExportSheet), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+    expect(find.text(s.t('acc_export_saved')), findsOneWidget);
+    expect(discarded, ['a.zip']);
+  });
+
+  testWidgets('the file is deleted only after the copy when the sheet is already gone', (tester) async {
+    final save = Completer<bool>();
+    final discarded = <String>[];
+    final show = ValueNotifier(true);
+    final sheet = Scaffold(body: ExportSheet(download: (_, _) async => File('a.zip'), save: (_, _) => save.future, discard: (file) async => discarded.add(file.path)));
+    await pump(tester, 'en', ValueListenableBuilder(valueListenable: show, builder: (_, on, _) => on ? sheet : const SizedBox()));
+    await tester.tap(find.text(S('en').t('acc_export_csv')));
+    await tester.pump();
+    show.value = false;
+    await tester.pump();
+    expect(discarded, isEmpty);
+    save.complete(false);
+    await tester.pump();
+    expect(discarded, ['a.zip']);
+  });
+
   testWidgets('a sheet removed during a download leaves no file behind', (tester) async {
     final download = Completer<File>();
     final discarded = <String>[];

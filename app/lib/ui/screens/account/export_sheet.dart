@@ -37,13 +37,14 @@ class _ExportSheetState extends State<ExportSheet> {
   /// Kept while the sheet is open, so that closing the save window by mistake doesn't cost another download: the
   /// server allows only a few an hour.
   final _files = <ExportFormat, File>{};
+  File? _saving;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     for (final file in _files.values) {
-      unawaited(widget.discard(file));
+      if (file != _saving) unawaited(widget.discard(file)); // _run deletes the one still being copied
     }
     super.dispose();
   }
@@ -62,13 +63,25 @@ class _ExportSheetState extends State<ExportSheet> {
       final file = _files[format] ?? await widget.download(api, format);
       if (!mounted) return await widget.discard(file);
       _files[format] = file;
-      saved = await widget.save(file, format);
+      _saving = file;
+      // On iPhone, swiping the save window away may never be reported, so the sheet must not wait for an answer.
+      setState(() => _busy = false);
+      try {
+        saved = await widget.save(file, format);
+      } finally {
+        _saving = null;
+        if (!mounted) unawaited(widget.discard(file));
+      }
     } catch (e) {
       error = cloudError(s, e);
     }
     if (saved) messenger.showSnackBar(SnackBar(content: Text(s.t('acc_export_saved'))));
     if (!mounted) return;
-    if (saved) return Navigator.of(context).pop();
+    if (saved) {
+      // Not when the sheet is already closing: that would close the screen below it.
+      if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _busy = false;
       _error = error;

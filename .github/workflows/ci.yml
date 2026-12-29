@@ -71,7 +71,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21' # Android lint in release builds crashes on 17
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -84,15 +84,16 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Glu-One SDK engine tests (JVM)
-        working-directory: app/android
-        run: ./gradlew :gluone_sdk:testDebugUnitTest
       - name: Android app for testing (demo mode works without a sensor)
         run: |
           flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" ${GLUONE_SERVER_URL:+--dart-define=GLUONE_SERVER_URL=$GLUONE_SERVER_URL}
           cp build/app/outputs/flutter-apk/app-release.apk "build/Glu-One-${GITHUB_RUN_NUMBER}.apk"
         env:
           GLUONE_SERVER_URL: ${{ vars.STAGING_SERVER_URL }}
+      - name: Glu-One SDK engine tests (JVM)
+        # After the build above, which creates `gradlew`.
+        working-directory: app/android
+        run: ./gradlew :gluone_sdk:testDebugUnitTest
       - name: Download link for the Android app
         uses: actions/upload-artifact@v4
         with:

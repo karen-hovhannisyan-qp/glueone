@@ -1,19 +1,18 @@
 # Known issues
 
 Found on 2026-12-28 while running the server, the portal and the Android app locally for the first time.
-None of the open issues below is fixed yet. The **Task** column holds the Jira number. Issues 1 to 5, 7 and 8 are not in the
+None of the open issues below is fixed yet. The **Task** column holds the Jira number. Issues 1, 2, 5, 7, 8 and 9 are not in the
 task list of 25 December 2026 (`docs/GDPR_TASKS.md`); ask the project manager for a task before starting one.
 
 | # | Issue | Area | Priority | Task |
 |---|---|---|---|---|
 | 1 | [Support can disable an administrator](#1-support-can-disable-an-administrator) | Server, portal | High | None |
 | 2 | [Time-in-range bar is invisible](#2-time-in-range-bar-is-invisible) | App | High | None |
-| 3 | [Packages with known vulnerabilities](#3-packages-with-known-vulnerabilities) | Server, portal | High | None |
-| 4 | [CI runs `gradlew` before it exists](#4-ci-runs-gradlew-before-it-exists) | CI | Medium | None |
 | 5 | [Demo patient has two sensors at once](#5-demo-patient-has-two-sensors-at-once) | Demo data | Low | None |
 | 6 | [Outdated docs and unfilled placeholders](#6-outdated-docs-and-unfilled-placeholders) | Docs, legal, store | Before release | GLU-17 (privacy page only) |
 | 7 | [One person's journal goes into another person's account](#7-one-persons-journal-goes-into-another-persons-account) | App | Critical | None |
 | 8 | [Signing in overwrites the profile on the server](#8-signing-in-overwrites-the-profile-on-the-server) | App | High | None |
+| 9 | [Health data can move to a new phone through Android's transfer](#9-health-data-can-move-to-a-new-phone-through-androids-transfer) | App | Medium | None |
 
 ## Open issues
 
@@ -34,30 +33,6 @@ task list of 25 December 2026 (`docs/GDPR_TASKS.md`); ask the project manager fo
 - **How we know:** seen on an Android 16 emulator.
 - **Suggested fix:** add `crossAxisAlignment: CrossAxisAlignment.stretch` to the `Row` (not tried yet), plus a widget
   test that checks the height.
-
-### 3. Packages with known vulnerabilities
-
-Reported by `npm audit` on 2026-12-28.
-
-| Package | Severity | Used by | Fix |
-|---|---|---|---|
-| `vite` 8.3.6 | Critical | `portal` | Update to 8.4.6. The version is pinned, so change it in `package.json` |
-| `minimatch` 11.0.5 | High | `server/api`, through `@fastify/static` | `npm audit fix` |
-| `glob` 14.0.4 | Moderate | `server/api`, through `@fastify/static` | `npm audit fix` |
-
-- The `vite` problem ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)) affects a development
-  server that is open to the network. Until it is updated, don't run `npm run dev` with `--host`.
-- The server job in CI runs `npm audit --audit-level=high`, so it should fail until `minimatch` is updated.
-- We have not checked whether the `minimatch` and `glob` problems can be reached through our server.
-
-### 4. CI runs `gradlew` before it exists
-
-- **What happens:** the "Glu-One SDK engine tests (JVM)" step should fail on a clean checkout, which stops the job
-  before it builds the Android app.
-- **Where:** `.github/workflows/ci.yml:89`. `gradlew` is git-ignored (`app/android/.gitignore`) and Flutter creates it
-  only during an Android build, which is a later step.
-- **How we know:** read in the workflow; CI itself was not run.
-- **Suggested fix:** move the engine tests after the APK build.
 
 ### 5. Demo patient has two sensors at once
 
@@ -97,6 +72,16 @@ Reported by `npm audit` on 2026-12-28.
   from 250 to 200 mg/dL.
 - **Suggested fix:** on sign-in take the server's values if they exist; send the phone's only when the person changes them.
 
+### 9. Health data can move to a new phone through Android's transfer
+
+- **What happens:** `allowBackup="false"` stops cloud backups, but on some manufacturers' phones with Android 12 or newer
+  it doesn't stop copying from phone to phone. Readings, the journal and sensor pairing data could be copied without
+  signing in to Glu-One.
+- **Where:** `app/android/app/src/main/AndroidManifest.xml` has no `dataExtractionRules`.
+- **How we know:** read in the code, not tried on a phone.
+- **Suggested fix:** let `app/tool/configure_platforms.py` add a `dataExtractionRules` file that excludes everything.
+  Related to GLU-15.
+
 ## Fixed
 
 | Problem | Fix |
@@ -106,6 +91,9 @@ Reported by `npm audit` on 2026-12-28.
 | Android build failed: `allowBackup` conflict with Yuwell's library | The script now adds `tools:replace` |
 | `app/test/widget_test.dart` was the Flutter counter template | Replaced with 4 tests of the real first launch |
 | `flutter analyze` failed on 2 warnings | Removed one unused import and one unused variable |
+| CI failed on `npm audit`: `vite` (critical), `minimatch` (high) and `glob` (moderate) | Updated to `vite` 8.4.6, `minimatch` 11.0.30 and `glob` 14.0.9 |
+| CI ran `gradlew` before it existed | The engine tests now run after the Android build, which creates it |
+| Android release build failed on Java 17: lint calls `List.removeLast()`, which came with Java 21 | CI and the Android release workflow now use Java 21. Debug builds still work on 17 |
 
 ## Not tested yet
 
@@ -113,4 +101,4 @@ Reported by `npm audit` on 2026-12-28.
 - Push notifications and background alerts
 - Purchases
 - Anything on iOS (needs a Mac)
-- The release build and the GitHub CI run
+- The release build on a phone (it builds, but was not installed)
