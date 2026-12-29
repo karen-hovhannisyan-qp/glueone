@@ -10,8 +10,8 @@ Glucose readings, the journal, alert events, diabetes type and alert thresholds 
 
 | Task | What | Where in the code (paths under `server/api` unless noted) | Status |
 |---|---|---|---|
-| GLU-1 | Personal data export | `src/services/export.js`, `src/routes/me.js`, `app/lib/cloud/data_export.dart` | Done in code, waiting for review |
-| GLU-2 | Withdraw health-data consent without deleting the account | `src/routes/auth.js`, `src/routes/me.js`, `src/routes/sync.js` | Open |
+| GLU-1 | Personal data export | `src/services/export.js`, `src/routes/me.js`, `app/lib/cloud/data_export.dart` | Done |
+| GLU-2 | Withdraw health-data consent without deleting the account | `src/services/consent.js`, `src/routes/me.js`, `app/lib/ui/screens/account/consent_screen.dart` | Done in code, waiting for review |
 | GLU-3 | Ask for consent again when `CONSENT_VERSION` changes | `src/config.js`, `app/lib/cloud/account.dart` (has its own copy of the version) | Open |
 | GLU-4 | Let users change their email address | `src/routes/me.js` | Open |
 | GLU-5 | Scheduled data retention jobs | new job; tables `sessions`, `password_resets`, `shares` (invites), `alert_events`, `ssn_log`, `readings`, `journal` | Open |
@@ -37,7 +37,11 @@ Glucose readings, the journal, alert events, diabetes type and alert thresholds 
 
 ## Before starting a task
 
-- **GLU-2 and GLU-3** both change how consent is stored. Design them together.
+- **GLU-3** can use what GLU-2 added: `POST /v1/me/consent` with the new version stores `consent_version` and
+  `consent_at`, also when consent was never withdrawn. `publicUser` doesn't return the stored version yet.
+- **GLU-2**, two questions for the project manager. Does the client confirm that existing data is kept after a
+  withdrawal and deleted only as a separate step? Is it right that family and doctors don't see the earlier data either?
+  The GDPR document describes sharing as a separate consent for each share.
 - **GLU-5, GLU-6 and GLU-8** all need a scheduled job. Build one and share it. The retention periods are a decision for
   the owner; the document suggests 90 days for alert events, 1 year for `ssn_log` and 1 to 2 years for `audit_log`.
 - **GLU-1** covers the list in the task, plus sensor checks (`ssn_log`) and clinic memberships. Not
@@ -48,5 +52,5 @@ Glucose readings, the journal, alert events, diabetes type and alert thresholds 
 - **GLU-15** should know that the app deletes its temporary export file after saving, or at the next app start
   (`DataExport.cleanUp`). The copy the person saved is theirs and stays.
 - **GLU-17:** the privacy page tells people to ask for a copy of their data by email. It can now point to
-  Account → Download my data.
+  Account → Download my data. The sentence about withdrawing consent changed with GLU-2 and needs the lawyer's check.
 - **GLU-14** must cover the staff authenticator secrets too: they are encrypted with the same key as the sensor backups.

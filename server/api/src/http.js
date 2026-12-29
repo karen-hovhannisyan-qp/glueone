@@ -27,6 +27,7 @@ export function publicUser(u) {
     role: u.role,
     diabetesType: u.diabetes_type,
     alertSettings: u.alert_settings || {},
+    healthConsentWithdrawnAt: u.health_consent_withdrawn_at,
     totpEnabled: u.totp_enabled,
     mustChangePassword: u.must_change_password,
     createdAt: u.created_at,

@@ -90,7 +90,11 @@ public class GluOneSdkPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
             engine.setAlertConfig(args)
             result(nil)
         case "configureCloud":
-            engine.cloud.configure(baseUrl: args["baseUrl"] as? String, token: args["token"] as? String)
+            engine.cloud.configure(baseUrl: args["baseUrl"] as? String, token: args["token"] as? String,
+                                   userId: args["userId"] as? String, paused: args["paused"] as? Bool)
+            result(true)
+        case "pauseCloud":
+            engine.cloud.pause(args["paused"] as? Bool ?? false)
             result(true)
         case "exportSensorKeys":
             engine.exportSensorKeys { result($0 ?? NSNull()) }

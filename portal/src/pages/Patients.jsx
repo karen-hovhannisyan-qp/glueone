@@ -46,7 +46,7 @@ export function Patients() {
                       <td className="num">
                         {p.latest ? <span className={`glucose ${glucoseClass(p.latest.mgdl)}`}>{p.latest.mgdl} <span aria-hidden="true">{trendArrow(p.latest.trend)}</span></span> : '—'}
                       </td>
-                      <td className={stale ? 'warn-text' : ''}>{p.latest ? ago(lang, p.latest.t) : t('no_data')}</td>
+                      <td className={stale ? 'warn-text' : ''}>{p.consentWithdrawn ? t('consent_withdrawn') : p.latest ? ago(lang, p.latest.t) : t('no_data')}</td>
                       <td className="col-tir">
                         {d ? (
                           <div className="tir-cell">

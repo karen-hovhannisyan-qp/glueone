@@ -1,6 +1,9 @@
 // Per-account protection for sign-in (app and portal): after MAX_FAILURES wrong passwords or authenticator codes
 // in a row the account is locked for LOCK_MINUTES. Together with the per-IP rate limit this makes guessing a
 // password, or the 6-digit authenticator code, impractical. Every failure and lock is written to the audit log.
+import { HttpError } from '../http.js';
+import { verifyPassword } from '../security.js';
+
 export const MAX_FAILURES = 10;
 export const LOCK_MINUTES = 15;
 
@@ -25,6 +28,16 @@ export function createLoginGuard(db) {
         [locked ? 'auth.locked' : 'auth.login_failed', 'user', user.id, req.ip, { reason, failures: row.failed_logins }],
       );
       return locked;
+    },
+
+    /** Asks a signed-in person for their password again. Wrong ones count towards the lock, as at sign-in. */
+    async confirmPassword(req, password) {
+      if (this.lockedUntil(req.user)) throw new HttpError(423, 'account_locked');
+      if (!(await verifyPassword(password, req.user.password_hash))) {
+        await this.failed(req.user, req, 'password');
+        throw new HttpError(401, 'invalid_credentials');
+      }
+      await db.query('update users set failed_logins = 0, locked_until = null where id = $1 and failed_logins > 0', [req.user.id]);
     },
 
     async succeeded(user) {

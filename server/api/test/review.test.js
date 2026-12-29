@@ -15,6 +15,11 @@ test('review accounts: the reviewer follows a demo person who gets live simulate
   await setupReviewAccounts(db, opts); // running it again changes nothing
   assert.equal((await db.one("select count(*)::int n from shares where kind = 'follower' and status = 'active'")).n, 1);
 
+  // Somebody tried withdrawing consent on the demo account: running it again brings the feed back.
+  await db.query("update users set health_consent_withdrawn_at = now() where email = 'demo.person@review.test'");
+  assert.equal(await services.demoFeed.tick(), 0);
+  await setupReviewAccounts(db, opts);
+
   assert.equal(await services.demoFeed.tick(), 24 * 20 + 1); // the last 24 hours, every 3 minutes
   assert.equal(await services.demoFeed.tick(), 0);
   clock.now += 9 * 60_000;

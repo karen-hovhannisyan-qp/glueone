@@ -36,11 +36,13 @@ async function* all(db, sql, userId) {
 // `columns` is what leaves the server: a column selected only for paging is not exported.
 const PROFILE = {
   name: 'profile',
-  columns: ['email', 'name', 'phone', 'language', 'role', 'diabetesType', 'alertLowMgdl', 'alertHighMgdl', 'alertUrgentLowMgdl', 'consentVersion', 'consentAt', 'createdAt', 'lastLoginAt'],
+  columns: ['email', 'name', 'phone', 'language', 'role', 'diabetesType', 'alertLowMgdl', 'alertHighMgdl', 'alertUrgentLowMgdl', 'consentVersion', 'consentAt', 'healthConsentWithdrawnAt', 'healthDataDeletedBefore', 'createdAt', 'lastLoginAt'],
   pages: (db, userId) => all(db,
     `select email, name, phone, language, role, diabetes_type as "diabetesType", alert_settings->'lowMgdl' as "alertLowMgdl",
             alert_settings->'highMgdl' as "alertHighMgdl", alert_settings->'urgentLowMgdl' as "alertUrgentLowMgdl",
-            consent_version as "consentVersion", consent_at as "consentAt", created_at as "createdAt", last_login_at as "lastLoginAt"
+            consent_version as "consentVersion", consent_at as "consentAt", health_consent_withdrawn_at as "healthConsentWithdrawnAt",
+            health_data_deleted_before as "healthDataDeletedBefore",
+            created_at as "createdAt", last_login_at as "lastLoginAt"
        from users where id = $1`, userId),
 };
 

@@ -183,7 +183,13 @@ class GluOneSdkPlugin :
             }
             "exportLogs" -> engine.exportLogs { result.success(it) }
             "configureCloud" -> {
-                engine.cloud.configure(call.argument<String>("baseUrl"), call.argument<String>("token"))
+                engine.cloud.configure(
+                    call.argument<String>("baseUrl"), call.argument<String>("token"), call.argument<String>("userId"), call.argument<Boolean>("paused"),
+                )
+                result.success(true)
+            }
+            "pauseCloud" -> {
+                engine.cloud.pause(call.argument<Boolean>("paused") == true)
                 result.success(true)
             }
             "exportSensorKeys" -> engine.exportSensorKeys { result.success(it) }

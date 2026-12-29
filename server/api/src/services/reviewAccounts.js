@@ -7,7 +7,9 @@ export async function setupReviewAccounts(db, { reviewerEmail, reviewerPassword,
   const upsert = (email, name, alerts) => db.one(
     `insert into users (email, password_hash, name, role, language, diabetes_type, alert_settings, consent_version, consent_at)
      values ($1, $2, $3, 'user', 'en', $4, $5, $6, now())
-     on conflict ((lower(email))) do update set password_hash = excluded.password_hash, name = excluded.name, disabled_at = null
+     on conflict ((lower(email))) do update set password_hash = excluded.password_hash, name = excluded.name, disabled_at = null,
+       consent_version = excluded.consent_version, consent_at = excluded.consent_at, health_consent_withdrawn_at = null,
+       health_data_deleted_before = null
      returning *`,
     [email.toLowerCase(), pw, name, alerts ? 'type1' : null, alerts || {}, consentVersion],
   );

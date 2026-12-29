@@ -55,13 +55,13 @@ tools/check_placeholders.py  lists the [PLACEHOLDERS] left in legal pages and li
 
 | Part | Status |
 |---|---|
-| Server (accounts, sync, sharing, alerts, sensors, SSN, purchases, portal API, account deletion, review demo feed) | 40 tests pass against PostgreSQL |
+| Server (accounts, sync, sharing, alerts, sensors, SSN, purchases, portal API, account deletion, review demo feed) | 53 tests pass against PostgreSQL |
 | Portal | Builds; all three languages checked by script; screens reviewed in English and Arabic |
 | Account deletion web page | Tested end to end in a browser against the running server, English and Arabic |
-| Android engine core | 41 JVM tests pass, including byte-level checks against the real Yuwell `ProtocolTools` |
+| Android engine core | 54 JVM tests pass, including byte-level checks against the real Yuwell `ProtocolTools` |
 | Android plugin (all Kotlin, including cloud upload and key backup) | Compile-checked against Android API stubs |
 | Platform setup script | Tested on a project shaped like `flutter create` output, twice (second run changes nothing) |
-| Flutter app (Dart) | Not compiled here (no Flutter SDK in the build environment). Imports and all 438 l10n keys in three languages checked by script. The CI workflow runs `flutter analyze`, `flutter test` and an Android build on the first push |
+| Flutter app (Dart) | Not compiled here (no Flutter SDK in the build environment). Imports and all 480 l10n keys in three languages checked by script. The CI workflow runs `flutter analyze`, `flutter test` and an Android build on the first push |
 | iOS engine (Swift/ObjC) | Not compiled here (needs Xcode). The CI workflow builds it on macOS |
 | Bluetooth behaviour on hardware | Needs a field test with real sensors (checklist below) |
 

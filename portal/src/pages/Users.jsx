@@ -110,7 +110,10 @@ export function UserDetail() {
             <dt>{t('diabetes_type')}</dt><dd>{u.diabetesType ? t(`dt_${u.diabetesType}`) : '—'}</dd>
             <dt>{t('joined')}</dt><dd>{dateTime(lang, u.createdAt)}</dd>
             <dt>{t('last_sign_in')}</dt><dd>{dateTime(lang, u.lastLoginAt)}</dd>
-            <dt>{t('consent')}</dt><dd>{u.consentVersion ? `${u.consentVersion}, ${date(lang, u.consentAt)}` : '—'}</dd>
+            <dt>{t('consent')}</dt><dd>
+              {u.consentVersion ? `${u.consentVersion}, ${date(lang, u.consentAt)}` : '—'}
+              {u.healthConsentWithdrawnAt ? <span className="warn-text block">{t('consent_withdrawn_on', { d: date(lang, u.healthConsentWithdrawnAt) })}</span> : null}
+            </dd>
             <dt>{t('last_upload')}</dt><dd>{data.sync.lastUpload ? ago(lang, data.sync.lastUpload) : '—'}<span className="muted small"> {t('readings_7d', { n: data.sync.readings7d })}</span></dd>
             <dt>{t('status')}</dt><dd>{u.disabled ? <Badge tone="danger">{t('disabled')}</Badge> : <Badge tone="good">{t('active')}</Badge>}</dd>
           </dl>
